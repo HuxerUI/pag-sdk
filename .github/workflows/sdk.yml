@@ -73,6 +73,11 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: python build.py $env:TARGET --work "$env:RUNNER_TEMP/p"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*.zip
+          if-no-files-found: error
       - name: Test Windows SDK
         if: runner.os == 'Windows'
         shell: pwsh
@@ -142,11 +147,6 @@ jobs:
           PY
               ;;
           esac
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: ${{ matrix.target }}
-          path: dist/*.zip
-          if-no-files-found: error
 
   release:
     if: inputs.publish

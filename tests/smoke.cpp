@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #ifdef __EMSCRIPTEN__
+#include <emscripten.h>
 #include <emscripten/bind.h>
 #include <emscripten/html5.h>
 #include <string>
@@ -14,6 +15,17 @@ std::string ConsumerEcho(std::string text) { return text; }
 EMSCRIPTEN_BINDINGS(pag_sdk_consumer) {
   emscripten::function("pagSdkConsumerEcho", &ConsumerEcho);
 }
+#ifdef PAG_TEST_FONT
+EM_JS(int, LoadTestFont, (), {
+  const request = new XMLHttpRequest();
+  request.open("GET", "pag-test.ttf", false);
+  request.overrideMimeType("text/plain; charset=x-user-defined");
+  request.send();
+  if (request.status !== 200) return 0;
+  FS.writeFile("/pag-test.ttf", Uint8Array.from(request.responseText, value => value.charCodeAt(0)));
+  return 1;
+});
+#endif
 #endif
 
 namespace {
@@ -54,6 +66,7 @@ int main() {
   std::string family = "Arial";
   std::string style;
 #ifdef PAG_TEST_FONT
+  if (!LoadTestFont()) return fail("could not load the test font into the Web filesystem");
   const auto font = pag::PAGFont::RegisterFont("/pag-test.ttf", 0, "PAG SDK Test", "Regular");
   if (font.fontFamily.empty()) return fail("could not register a packaged font");
   family = font.fontFamily;
