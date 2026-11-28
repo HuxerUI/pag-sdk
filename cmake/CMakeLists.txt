@@ -22,5 +22,9 @@ endif ()
 
 # On Emscripten, upstream provides the C++ static library when included as a subdirectory.
 add_subdirectory("${PAG_SOURCE}" upstream)
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$" AND TARGET tgfx)
+    # tgfx's downsampler stores SIMD vectors in arrays, which SVE's sizeless types prohibit.
+    target_compile_definitions(tgfx PRIVATE "HWY_DISABLED_TARGETS=(HWY_SVE|HWY_SVE2|HWY_SVE_256|HWY_SVE2_128)")
+endif ()
 file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/sdk-$<CONFIG>.txt"
     CONTENT "$<TARGET_FILE:pag>\n$<TARGET_LINKER_FILE:pag>\n$<TARGET_PROPERTY:pag,TYPE>\n")

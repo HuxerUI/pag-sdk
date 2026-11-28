@@ -17,7 +17,7 @@ The Apple SDKs expose the C++ API and link Metal on macOS and iOS. The public C,
 
 ## Build
 
-Use Python 3.12 or later, Git, Git LFS, Node.js and CMake. Native builds use Ninja on Linux and Apple platforms and Visual Studio 2026 on Windows. Install NASM or Yasm for x64 native builds. Linux needs EGL and GLES development headers. iOS builds need Xcode. Activate Emscripten 4.0.19 for Web. Preparing Android packages only needs Python and network access.
+Use Python 3.12 or later, Git, Git LFS, Node.js and CMake. Native builds use Ninja on Linux and Apple platforms. Windows uses Visual Studio 2026, the Windows SDK and CMake 4.2 or later. Install NASM or Yasm for x64 native builds. Linux needs EGL and GLES development headers. iOS builds need Xcode. Activate Emscripten 4.0.19 for Web. Preparing Android packages only needs Python and network access.
 
 ```sh
 python build.py macos-arm64

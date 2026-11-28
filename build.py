@@ -20,8 +20,8 @@ TARGETS = (
 )
 
 
-def run(*args, cwd=None):
-    subprocess.run([os.fspath(arg) for arg in args], cwd=cwd, check=True)
+def run(*args, cwd=None, env=None):
+    subprocess.run([os.fspath(arg) for arg in args], cwd=cwd, env=env, check=True)
 
 
 def digest(file):
@@ -73,6 +73,23 @@ def prepare_source(work):
     return source
 
 
+def msvc_environment():
+    if os.environ.get("VSCMD_ARG_TGT_ARCH") == "x64" and os.environ.get("LIB"):
+        return os.environ.copy()
+    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
+    install = subprocess.check_output(
+        [str(vswhere), "-latest", "-products", "*", "-requires",
+         "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"],
+        text=True,
+    ).strip()
+    setup = Path(install) / "VC/Auxiliary/Build/vcvars64.bat"
+    if not install or not setup.is_file():
+        raise ValueError("Install the Visual Studio x64 C++ toolchain and Windows SDK")
+    output = subprocess.check_output([str(ROOT / "cmake/msvc-env.cmd"), str(setup)],
+                                     encoding="mbcs", errors="replace")
+    return dict(line.split("=", 1) for line in output.splitlines() if "=" in line and not line.startswith("="))
+
+
 def native_build(target, source, work, jobs):
     host = platform.system()
     machine = {"amd64": "x86_64", "aarch64": "arm64"}.get(platform.machine().lower(), platform.machine().lower())
@@ -84,8 +101,10 @@ def native_build(target, source, work, jobs):
         raise ValueError("Build iOS SDKs on macOS with Xcode")
     configure = ["cmake"]
     options = ["-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"]
+    environment = os.environ.copy()
     if os_name == "windows":
         options = ["-G", "Visual Studio 18 2026", "-A", "x64"]
+        environment = msvc_environment()
     elif os_name == "macos":
         options += [f"-DCMAKE_OSX_ARCHITECTURES={arch}", "-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0"]
     elif os_name == "ios":
@@ -98,8 +117,11 @@ def native_build(target, source, work, jobs):
             raise ValueError(f"Activate Emscripten {LOCK['emscripten']}")
         configure.insert(0, "emcmake")
     build = work / target
-    run(*configure, "-S", ROOT / "cmake", "-B", build, f"-DPAG_SOURCE={source.as_posix()}", *options)
-    run("cmake", "--build", build, "--config", "Release", "--target", "pag", "--parallel", str(jobs))
+    environment.setdefault("CMAKE_POLICY_VERSION_MINIMUM", "3.5")
+    run(*configure, "-S", ROOT / "cmake", "-B", build, f"-DPAG_SOURCE={source.as_posix()}", *options,
+        env=environment)
+    run("cmake", "--build", build, "--config", "Release", "--target", "pag", "--parallel", str(jobs),
+        env=environment)
     binary, linker, kind = (build / "sdk-Release.txt").read_text(encoding="utf-8").splitlines()
     return Path(binary), Path(linker), kind
 
