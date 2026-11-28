@@ -23,12 +23,12 @@ Use Python 3.12 or later, Git, Git LFS, Node.js and CMake. Native builds use Nin
 python build.py macos-arm64
 python build.py ios-device-arm64
 python build.py ios-simulator-arm64
-python build.py windows-x86_64
+python build.py windows-x86_64 --work D:/pag-build
 python build.py android-arm64-v8a
 python build.py web-wasm32
 ```
 
-Build Windows, Linux and macOS on the matching native architecture. The script syncs the locked upstream dependencies with depsync and writes the package to `dist/`. Use `--source` to reuse a checkout whose dependencies have already been synced. Use `--work` and `--output` to change the cache and output directories.
+Build Windows, Linux and macOS on the matching native architecture. The script syncs the locked upstream dependencies with depsync and writes the package to `dist/`. Use `--source` to reuse a checkout whose dependencies have already been synced. Use `--work` and `--output` to change the cache and output directories. For a local Windows SDK build, keep the work directory and any supplied checkout near a drive root because upstream's nested dependency build paths can exceed the MSVC path limit.
 
 ## Consume
 

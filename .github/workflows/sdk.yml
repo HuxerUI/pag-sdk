@@ -28,7 +28,7 @@ jobs:
           - { target: android-arm64-v8a, runner: ubuntu-24.04 }
           - { target: web-wasm32, runner: ubuntu-24.04 }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: ${{ startsWith(matrix.target, 'windows-') && 75 || 45 }}
     env:
       TARGET: ${{ matrix.target }}
       CMAKE_POLICY_VERSION_MINIMUM: '3.5'
@@ -67,7 +67,12 @@ jobs:
         with:
           version: '4.0.19'
       - name: Build SDK
+        if: runner.os != 'Windows'
         run: python build.py ${{ matrix.target }}
+      - name: Build Windows SDK
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: python build.py $env:TARGET --work "$env:RUNNER_TEMP/p"
       - name: Test Windows SDK
         if: runner.os == 'Windows'
         shell: pwsh
