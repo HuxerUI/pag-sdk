@@ -1,0 +1,163 @@
+name: Build PAG SDKs
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish SDK release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: windows-x86_64, runner: windows-2025-vs2026 }
+          - { target: linux-x86_64, runner: ubuntu-22.04 }
+          - { target: linux-arm64, runner: ubuntu-22.04-arm }
+          - { target: macos-x86_64, runner: macos-15-intel }
+          - { target: macos-arm64, runner: macos-15 }
+          - { target: ios-device-arm64, runner: macos-15 }
+          - { target: ios-simulator-arm64, runner: macos-15 }
+          - { target: android-x86_64, runner: ubuntu-24.04 }
+          - { target: android-arm64-v8a, runner: ubuntu-24.04 }
+          - { target: web-wasm32, runner: ubuntu-24.04 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      TARGET: ${{ matrix.target }}
+      CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        if: "!startsWith(matrix.target, 'android-')"
+        with:
+          node-version: '22'
+      - name: Install Linux build tools
+        if: startsWith(matrix.target, 'linux-')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build yasm libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri libfontconfig1-dev
+      - name: Install Apple build tools
+        if: runner.os == 'macOS'
+        run: brew install ninja yasm
+      - name: Install Windows assembler
+        if: runner.os == 'Windows'
+        run: choco install nasm yasm --yes --no-progress
+      - name: Install Android NDK
+        if: startsWith(matrix.target, 'android-')
+        shell: bash
+        run: |
+          ndk=29.0.14206865
+          sdk=${ANDROID_SDK_ROOT:-$ANDROID_HOME}
+          if [[ ! -d "$sdk/ndk/$ndk" ]]; then
+            sdkmanager "ndk;$ndk"
+          fi
+          echo "ANDROID_NDK_HOME=$sdk/ndk/$ndk" >> "$GITHUB_ENV"
+      - uses: emscripten-core/setup-emsdk@667eb33f24e84e7f362c16d8d7fff0629a73e15e
+        if: matrix.target == 'web-wasm32'
+        with:
+          version: '4.0.19'
+      - name: Build SDK
+        run: python build.py ${{ matrix.target }}
+      - name: Test Windows SDK
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          Expand-Archive (Get-ChildItem dist/*.zip).FullName "$PWD/package"
+          cmake -S tests -B smoke -G "Visual Studio 18 2026" -A x64 "-DHuxerPAG_DIR=$PWD/package/lib/cmake/HuxerPAG"
+          cmake --build smoke --config Release
+          ctest --test-dir smoke -C Release --output-on-failure
+      - name: Test native and Web SDKs
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          python -m zipfile -e dist/*.zip package
+          args=(-G Ninja -DCMAKE_BUILD_TYPE=Release "-DHuxerPAG_DIR=$PWD/package/lib/cmake/HuxerPAG")
+          case "$TARGET" in
+            ios-*)
+              sdk=iphoneos
+              [[ "$TARGET" != ios-simulator-* ]] || sdk=iphonesimulator
+              args+=(-DCMAKE_SYSTEM_NAME=iOS "-DCMAKE_OSX_SYSROOT=$sdk"
+                     -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0)
+              ;;
+            android-*)
+              args+=("-DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+                     "-DANDROID_ABI=${TARGET#android-}" -DANDROID_PLATFORM=23)
+              ;;
+          esac
+          if [[ "$TARGET" == web-* ]]; then
+            emcmake cmake -S tests -B smoke "${args[@]}"
+          else
+            cmake -S tests -B smoke "${args[@]}"
+          fi
+          cmake --build smoke
+          case "$TARGET" in
+            linux-*) EGL_PLATFORM=surfaceless ctest --test-dir smoke --output-on-failure ;;
+            macos-*|ios-*)
+              otool -L smoke/pag_sdk_smoke | tee smoke/dependencies.txt
+              if grep -E 'OpenGL(ES)?\.framework' smoke/dependencies.txt; then
+                exit 1
+              fi
+              if [[ "$TARGET" == macos-* ]]; then
+                ctest --test-dir smoke --output-on-failure
+              fi
+              ;;
+            web-*)
+              python -m http.server 8765 --bind 127.0.0.1 --directory smoke &
+              trap 'kill $!' EXIT
+              google-chrome --headless --no-sandbox --enable-unsafe-swiftshader --use-gl=angle \
+                --use-angle=swiftshader --virtual-time-budget=20000 --dump-dom \
+                http://127.0.0.1:8765/pag_sdk_smoke.html | tee smoke/result.html
+              grep -F '<pre id="result">PAG_SDK_RENDER_OK' smoke/result.html
+              ;;
+          esac
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  release:
+    if: inputs.publish
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish SDKs and index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from build import LOCK, TARGETS, digest
+
+          version = LOCK["version"]
+          base = f'https://github.com/{os.environ["GITHUB_REPOSITORY"]}/releases/download/v{version}'
+          packages = {}
+          for target in TARGETS:
+              name = f"huxer-pag-{version}-{target}.zip"
+              packages[target] = {"url": f"{base}/{name}", "sha256": digest(Path("dist") / name)}
+          Path("dist/PAGSDK.json").write_text(json.dumps({"version": version, "packages": packages}, indent=2) + "\n")
+          PY
+          version=$(python3 -c 'from build import LOCK; print(LOCK["version"])')
+          gh release create "v$version" --target "$GITHUB_SHA" --title "PAG SDK $version" \
+            --notes "Prebuilt C++ PAG SDKs for Windows, Linux, macOS, Android, iOS and Web. Apple packages use Metal." dist/*

@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.24)
+project(HuxerPAGPackage LANGUAGES C CXX)
+
+set(PAG_BUILD_FRAMEWORK OFF CACHE BOOL "")
+set(PAG_BUILD_TESTS OFF CACHE BOOL "")
+set(PAG_BUILD_VIDEO_EXPORTER OFF CACHE BOOL "")
+set(PAG_BUILD_PAGX OFF CACHE BOOL "")
+set(PAG_USE_C OFF CACHE BOOL "")
+set(PAG_USE_QT OFF CACHE BOOL "")
+set(PAG_USE_SYSTEM_LZ4 OFF CACHE BOOL "")
+if (APPLE)
+    set(PAG_USE_METAL ON CACHE BOOL "")
+    set(PAG_USE_OPENGL OFF CACHE BOOL "")
+    set(PAG_BUILD_SHARED OFF CACHE BOOL "")
+elseif (WIN32)
+    set(PAG_USE_D3D12 ON CACHE BOOL "")
+    set(PAG_USE_OPENGL OFF CACHE BOOL "")
+    set(PAG_BUILD_SHARED ON CACHE BOOL "")
+else ()
+    set(PAG_BUILD_SHARED ON CACHE BOOL "")
+endif ()
+
+# On Emscripten, upstream provides the C++ static library when included as a subdirectory.
+add_subdirectory("${PAG_SOURCE}" upstream)
+file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/sdk-$<CONFIG>.txt"
+    CONTENT "$<TARGET_FILE:pag>\n$<TARGET_LINKER_FILE:pag>\n$<TARGET_PROPERTY:pag,TYPE>\n")

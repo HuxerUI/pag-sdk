@@ -1,0 +1,43 @@
+if (TARGET HuxerPAG::pag)
+    return()
+endif ()
+
+set(HuxerPAG_VERSION "@VERSION@")
+set(HuxerPAG_TARGET "@TARGET@")
+set(HuxerPAG_BACKEND "@BACKEND@")
+set(HuxerPAG_EMSCRIPTEN "@EMSCRIPTEN@")
+get_filename_component(_pag_root "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
+
+add_library(HuxerPAG::pag @KIND@ IMPORTED GLOBAL)
+set_target_properties(HuxerPAG::pag PROPERTIES
+    IMPORTED_LOCATION "${_pag_root}/@BINARY@"
+    INTERFACE_INCLUDE_DIRECTORIES "${_pag_root}/include"
+)
+if (HuxerPAG_TARGET MATCHES "^windows-")
+    set_property(TARGET HuxerPAG::pag PROPERTY IMPORTED_IMPLIB "${_pag_root}/@IMPORT_LIB@")
+elseif (HuxerPAG_TARGET MATCHES "^android-")
+    add_library(HuxerPAG::ffavc SHARED IMPORTED GLOBAL)
+    set_property(TARGET HuxerPAG::ffavc PROPERTY IMPORTED_LOCATION "${_pag_root}/lib/libffavc.so")
+    target_link_libraries(HuxerPAG::pag INTERFACE HuxerPAG::ffavc)
+    set(HuxerPAG_ANDROID_AAR "${_pag_root}/libpag.aar")
+elseif (HuxerPAG_BACKEND STREQUAL "metal")
+    set(_pag_frameworks CoreFoundation Foundation QuartzCore CoreGraphics CoreText CoreVideo VideoToolbox CoreMedia
+        ImageIO Metal Accelerate)
+    if (HuxerPAG_TARGET MATCHES "^macos-")
+        list(APPEND _pag_frameworks Cocoa ApplicationServices)
+    else ()
+        list(APPEND _pag_frameworks UIKit)
+    endif ()
+    foreach (_pag_framework IN LISTS _pag_frameworks)
+        find_library(_pag_framework_path "${_pag_framework}" REQUIRED NO_CACHE)
+        target_link_libraries(HuxerPAG::pag INTERFACE "${_pag_framework_path}")
+        unset(_pag_framework_path)
+    endforeach ()
+    target_link_libraries(HuxerPAG::pag INTERFACE iconv)
+    unset(_pag_frameworks)
+    unset(_pag_framework)
+elseif (HuxerPAG_TARGET STREQUAL "web-wasm32")
+    target_link_options(HuxerPAG::pag INTERFACE -lembind
+        -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_RUNTIME_METHODS=GL)
+endif ()
+unset(_pag_root)

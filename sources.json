@@ -1,0 +1,21 @@
+{
+  "version": "0.1.0",
+  "libpag_revision": "ef3fa3db8a532967ba3c21aa0a22005be51ccfe3",
+  "depsync": "1.4.6",
+  "emscripten": "4.0.19",
+  "android": {
+    "version": "4.5.102",
+    "headers": {
+      "url": "https://github.com/Tencent/libpag/releases/download/v4.5.102/libpag_4.5.102_include.zip",
+      "sha256": "3ba51022330cef189b6cc2dc84fafcfa3875e636d77252872b341cee82d28410"
+    },
+    "aar": {
+      "url": "https://github.com/Tencent/libpag/releases/download/v4.5.102/libpag_4.5.102_android_armeabi_armv7a_arm64v8a.aar",
+      "sha256": "402a14778a7eeb807601a0d135b27e983455b0f8fb5b43e6fe67d564f2bc613a"
+    },
+    "notice": {
+      "url": "https://raw.githubusercontent.com/Tencent/libpag/v4.5.102/LICENSE.txt",
+      "sha256": "5d82b0da811324f0c0a5d54ff09b9d589f17765c4fb689520633acd0916b45cd"
+    }
+  }
+}

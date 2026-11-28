@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<canvas id="canvas" width="16" height="16"></canvas>
+<pre id="result"></pre>
+<script>
+  var Module = {
+    canvas: document.getElementById("canvas"),
+    print(message) { document.getElementById("result").textContent += message + "\n"; }
+  };
+</script>
+{{{ SCRIPT }}}
