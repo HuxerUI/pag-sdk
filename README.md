@@ -41,4 +41,6 @@ target_link_libraries(my_app PRIVATE HuxerPAG::pag)
 
 The CMake target exposes platform link requirements. The Android package also exposes `HuxerPAG_ANDROID_AAR`. Desktop applications that use a shared build deploy the matching runtime library alongside the application.
 
+Linux applications can set fallback fonts with `pag::PAGFont::SetFallbackFontPaths()` and a disk cache directory with `pag::PAGDiskCache::SetCacheDir()`. Web applications create and activate a WebGL 2 context before creating PAG surfaces. The C++ Web package covers rendering in that context. Browser-backed video and other features that use upstream JavaScript host callbacks require the corresponding host integration.
+
 The release workflow links the installed package for each target. Desktop and Web tests render and read back a frame. Where a Metal device is available, the macOS test also imports a native texture as input and renders into a second Metal texture. iOS and Android packages are cross-linked in CI.

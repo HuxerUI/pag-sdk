@@ -105,7 +105,9 @@ jobs:
           case "$TARGET" in
             linux-*) EGL_PLATFORM=surfaceless ctest --test-dir smoke --output-on-failure ;;
             macos-*|ios-*)
-              otool -L smoke/pag_sdk_smoke | tee smoke/dependencies.txt
+              executable=smoke/pag_sdk_smoke
+              [[ "$TARGET" != ios-* ]] || executable=smoke/pag_sdk_smoke.app/pag_sdk_smoke
+              otool -L "$executable" | tee smoke/dependencies.txt
               if grep -E 'OpenGL(ES)?\.framework' smoke/dependencies.txt; then
                 exit 1
               fi
@@ -118,8 +120,17 @@ jobs:
               trap 'kill $!' EXIT
               google-chrome --headless --no-sandbox --enable-unsafe-swiftshader --use-gl=angle \
                 --use-angle=swiftshader --virtual-time-budget=20000 --dump-dom \
-                http://127.0.0.1:8765/pag_sdk_smoke.html | tee smoke/result.html
-              grep -F '<pre id="result">PAG_SDK_RENDER_OK' smoke/result.html
+                http://127.0.0.1:8765/pag_sdk_smoke.html > smoke/result.html
+              python - <<'PY'
+          import re
+          from pathlib import Path
+
+          page = Path('smoke/result.html').read_text()
+          result = re.search(r'<pre id="result">(.*?)</pre>', page, re.DOTALL)
+          if not result or 'PAG_SDK_RENDER_OK' not in result[1]:
+              raise SystemExit(result[1] if result and result[1] else 'No render result from the browser')
+          print(result[1].strip())
+          PY
               ;;
           esac
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

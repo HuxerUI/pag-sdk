@@ -3,9 +3,15 @@
 <canvas id="canvas" width="16" height="16"></canvas>
 <pre id="result"></pre>
 <script>
+  const output = document.getElementById("result");
+  const write = message => { output.textContent += message + "\n"; };
   var Module = {
     canvas: document.getElementById("canvas"),
-    print(message) { document.getElementById("result").textContent += message + "\n"; }
+    print: write,
+    printErr: write,
+    onAbort: write
   };
+  window.addEventListener("error", event => write(event.message));
+  window.addEventListener("unhandledrejection", event => write(event.reason));
 </script>
 {{{ SCRIPT }}}

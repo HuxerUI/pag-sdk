@@ -4,20 +4,44 @@
 #include <cstdint>
 #include <cstdio>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten/html5.h>
+#endif
+
+namespace {
+
+int fail(const char* message) {
+  std::fprintf(stderr, "PAG SDK smoke test: %s\n", message);
+  return 1;
+}
+
+}  // namespace
+
 int main() {
+#ifdef __EMSCRIPTEN__
+  EmscriptenWebGLContextAttributes attributes;
+  emscripten_webgl_init_context_attributes(&attributes);
+  attributes.majorVersion = 2;
+  attributes.stencil = true;
+  const auto context = emscripten_webgl_create_context("#canvas", &attributes);
+  if (context <= 0 || emscripten_webgl_make_context_current(context) != EMSCRIPTEN_RESULT_SUCCESS)
+    return fail("could not create and activate a WebGL 2 context");
+#endif
   const auto surface = pag::PAGSurface::MakeOffscreen(16, 16);
   const auto composition = pag::PAGComposition::Make(16, 16);
   const auto solid = pag::PAGSolidLayer::Make(1000000, 16, 16, {255, 0, 0}, 255);
-  if (!surface || !composition || !solid || !composition->addLayer(solid)) return 1;
+  if (!surface || !composition || !solid || !composition->addLayer(solid))
+    return fail("could not create the test surface and composition");
   pag::PAGPlayer player;
   player.setComposition(composition);
   player.setSurface(surface);
   player.setProgress(0.5);
-  if (!player.flush()) return 2;
+  if (!player.flush()) return fail("could not render the composition");
   std::array<std::uint8_t, 16 * 16 * 4> pixels{};
   if (!surface->readPixels(pag::ColorType::RGBA_8888, pag::AlphaType::Premultiplied, pixels.data(), 16 * 4))
-    return 3;
-  if (pixels[0] < 240 || pixels[1] > 15 || pixels[2] > 15 || pixels[3] < 240) return 4;
+    return fail("could not read the rendered pixels");
+  if (pixels[0] < 240 || pixels[1] > 15 || pixels[2] > 15 || pixels[3] < 240)
+    return fail("rendered pixel did not match the expected red");
   std::puts("PAG_SDK_RENDER_OK");
   return 0;
 }
