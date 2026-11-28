@@ -104,7 +104,9 @@ jobs:
               ;;
           esac
           if [[ "$TARGET" == web-* ]]; then
-            emcmake cmake -S tests -B smoke "${args[@]}"
+            font=$(fc-match -f '%{file}' sans-serif)
+            test -f "$font"
+            emcmake cmake -S tests -B smoke "${args[@]}" "-DPAG_TEST_FONT=$font"
           else
             cmake -S tests -B smoke "${args[@]}"
           fi

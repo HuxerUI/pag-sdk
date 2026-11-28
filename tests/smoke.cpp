@@ -5,7 +5,15 @@
 #include <cstdio>
 
 #ifdef __EMSCRIPTEN__
+#include <emscripten/bind.h>
 #include <emscripten/html5.h>
+#include <string>
+
+std::string ConsumerEcho(std::string text) { return text; }
+
+EMSCRIPTEN_BINDINGS(pag_sdk_consumer) {
+  emscripten::function("pagSdkConsumerEcho", &ConsumerEcho);
+}
 #endif
 
 namespace {
@@ -43,7 +51,15 @@ int main() {
   if (pixels[0] < 240 || pixels[1] > 15 || pixels[2] > 15 || pixels[3] < 240)
     return fail("rendered pixel did not match the expected red");
 #ifdef __EMSCRIPTEN__
-  const auto text = pag::PAGTextLayer::Make(1000000, "A", 12, "Arial");
+  std::string family = "Arial";
+  std::string style;
+#ifdef PAG_TEST_FONT
+  const auto font = pag::PAGFont::RegisterFont("/pag-test.ttf", 0, "PAG SDK Test", "Regular");
+  if (font.fontFamily.empty()) return fail("could not register a packaged font");
+  family = font.fontFamily;
+  style = font.fontStyle;
+#endif
+  const auto text = pag::PAGTextLayer::Make(1000000, "A", 12, family, style);
   if (!text || !composition->addLayer(text)) return fail("could not add a browser text layer");
   text->setFillColor({0, 255, 0});
   if (!player.flush() ||

@@ -10,7 +10,10 @@
     canvas: document.getElementById("canvas"),
     print: write,
     printErr: write,
-    onAbort: write
+    onAbort: write,
+    onRuntimeInitialized() {
+      if (Module.pagSdkConsumerEcho("ready") !== "ready") throw new Error("Application embind registration failed");
+    }
   };
   HuxerPAGHost.TGFXBind(Module);
   window.addEventListener("error", event => write(event.message));
