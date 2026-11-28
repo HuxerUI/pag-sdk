@@ -123,8 +123,8 @@ jobs:
               executable=smoke/pag_sdk_smoke
               [[ "$TARGET" != ios-* ]] || executable=smoke/pag_sdk_smoke.app/pag_sdk_smoke
               if [[ "$TARGET" == ios-* ]]; then
-                xcrun lipo -verify_arch "${TARGET##*-}" package/lib/libpag.a
-                xcrun lipo -verify_arch "${TARGET##*-}" "$executable"
+                xcrun lipo package/lib/libpag.a -verify_arch "${TARGET##*-}"
+                xcrun lipo "$executable" -verify_arch "${TARGET##*-}"
               fi
               otool -L "$executable" | tee smoke/dependencies.txt
               if grep -E 'OpenGL(ES)?\.framework' smoke/dependencies.txt; then
