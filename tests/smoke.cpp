@@ -42,6 +42,22 @@ int main() {
     return fail("could not read the rendered pixels");
   if (pixels[0] < 240 || pixels[1] > 15 || pixels[2] > 15 || pixels[3] < 240)
     return fail("rendered pixel did not match the expected red");
+#ifdef __EMSCRIPTEN__
+  const auto text = pag::PAGTextLayer::Make(1000000, "A", 12, "Arial");
+  if (!text || !composition->addLayer(text)) return fail("could not add a browser text layer");
+  text->setFillColor({0, 255, 0});
+  if (!player.flush() ||
+      !surface->readPixels(pag::ColorType::RGBA_8888, pag::AlphaType::Premultiplied, pixels.data(), 16 * 4))
+    return fail("could not render browser text");
+  bool foundText = false;
+  for (size_t offset = 0; offset < pixels.size(); offset += 4) {
+    if (pixels[offset + 1] > 128) {
+      foundText = true;
+      break;
+    }
+  }
+  if (!foundText) return fail("browser text did not reach the output");
+#endif
   std::puts("PAG_SDK_RENDER_OK");
   return 0;
 }

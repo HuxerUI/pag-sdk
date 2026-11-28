@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <canvas id="canvas" width="16" height="16"></canvas>
 <pre id="result"></pre>
+<script src="huxer-pag-web-host.js"></script>
 <script>
   const output = document.getElementById("result");
   const write = message => { output.textContent += message + "\n"; };
@@ -11,6 +12,7 @@
     printErr: write,
     onAbort: write
   };
+  HuxerPAGHost.TGFXBind(Module);
   window.addEventListener("error", event => write(event.message));
   window.addEventListener("unhandledrejection", event => write(event.reason));
 </script>

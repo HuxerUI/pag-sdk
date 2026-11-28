@@ -53,7 +53,9 @@ elseif (HuxerPAG_BACKEND STREQUAL "metal")
     unset(_pag_frameworks)
     unset(_pag_framework)
 elseif (HuxerPAG_TARGET STREQUAL "web-wasm32")
-    target_link_options(HuxerPAG::pag INTERFACE -lembind
-        -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_RUNTIME_METHODS=GL)
+    set(HuxerPAG_WEB_HOST_JS "${_pag_root}/lib/huxer-pag-web-host.js")
+    # Emscripten's linker must select the same non-RTTI embind registry used by libpag and tgfx.
+    target_link_options(HuxerPAG::pag INTERFACE -fno-rtti -lembind
+        -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_RUNTIME_METHODS=GL,HEAPU8)
 endif ()
 unset(_pag_root)

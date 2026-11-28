@@ -20,6 +20,7 @@ if (WIN32)
         COMMAND_EXPAND_LISTS VERBATIM
     )
 elseif (EMSCRIPTEN)
+    configure_file("${HuxerPAG_WEB_HOST_JS}" huxer-pag-web-host.js COPYONLY)
     set_target_properties(pag_sdk_smoke PROPERTIES SUFFIX ".html")
     target_link_options(pag_sdk_smoke PRIVATE --shell-file "${CMAKE_CURRENT_SOURCE_DIR}/web.html"
         -sSINGLE_FILE=1 -sWASM_ASYNC_COMPILATION=0)

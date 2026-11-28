@@ -3,6 +3,7 @@
   "libpag_revision": "ef3fa3db8a532967ba3c21aa0a22005be51ccfe3",
   "depsync": "1.4.6",
   "emscripten": "4.0.19",
+  "esbuild": "0.25.12",
   "android": {
     "version": "4.5.102",
     "headers": {

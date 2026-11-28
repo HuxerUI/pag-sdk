@@ -59,16 +59,26 @@ def verify_revision(source):
 def prepare_source(work):
     sha = LOCK["libpag_revision"]
     source = work / f"libpag-{sha[:12]}"
+    network = os.environ.copy()
+    network.setdefault("GIT_HTTP_LOW_SPEED_LIMIT", "1024")
+    network.setdefault("GIT_HTTP_LOW_SPEED_TIME", "60")
     if not (source / ".git").is_dir():
         run("git", "init", source)
     if not (source / "CMakeLists.txt").is_file():
-        run("git", "fetch", "--depth", "1", "https://github.com/Tencent/libpag.git", sha, cwd=source)
-        run("git", "checkout", "--detach", "FETCH_HEAD", cwd=source)
+        run("git", "fetch", "--depth", "1", "https://github.com/Tencent/libpag.git", sha, cwd=source, env=network)
+        # This checkout only builds the C++ library. Its LFS files are viewer assets and prebuilt decoders.
+        run("git", "checkout", "--detach", "FETCH_HEAD", cwd=source, env={**network, "GIT_LFS_SKIP_SMUDGE": "1"})
     verify_revision(source)
     stamp = source / ".huxer-depsync"
     if not stamp.exists():
         npm = "npx.cmd" if os.name == "nt" else "npx"
-        run(npm, "--yes", f"--package=depsync@{LOCK['depsync']}", "depsync", cwd=source)
+        for attempt in range(3):
+            try:
+                run(npm, "--yes", f"--package=depsync@{LOCK['depsync']}", "depsync", cwd=source, env=network)
+                break
+            except subprocess.CalledProcessError:
+                if attempt == 2:
+                    raise
         stamp.write_text(LOCK["depsync"], encoding="utf-8")
     return source
 
@@ -171,6 +181,12 @@ def native_package(target, stage, source, work, jobs):
         backend = "d3d12"
     elif target == "web-wasm32":
         backend = "webgl2"
+        tgfx = source / "third_party/tgfx"
+        npm = "npx.cmd" if os.name == "nt" else "npx"
+        run(npm, "--yes", f"--package=esbuild@{LOCK['esbuild']}", "esbuild",
+            tgfx / "web/src/binding.ts", "--bundle", "--format=iife", "--global-name=HuxerPAGHost",
+            "--platform=browser", "--legal-comments=eof", f"--outfile={stage / 'lib/huxer-pag-web-host.js'}")
+        shutil.copyfile(tgfx / "LICENSE.txt", stage / "TGFX-LICENSE.txt")
     else:
         backend = "egl"
     return f"lib/{binary.name}", import_lib, kind.removesuffix("_LIBRARY"), LOCK["libpag_revision"], backend
