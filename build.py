@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parent
 LOCK = json.loads((ROOT / "sources.json").read_text(encoding="utf-8"))
 TARGETS = (
     "windows-x86_64", "linux-x86_64", "linux-arm64", "macos-x86_64", "macos-arm64",
-    "android-x86_64", "android-arm64-v8a", "ios-device-arm64", "ios-simulator-arm64", "web-wasm32",
+    "android-x86_64", "android-arm64-v8a", "ios-device-arm64", "ios-simulator-arm64",
+    "ios-simulator-x86_64", "web-wasm32",
 )
 
 
@@ -119,7 +120,8 @@ def native_build(target, source, work, jobs, config="Release"):
     elif os_name == "macos":
         options += [f"-DCMAKE_OSX_ARCHITECTURES={arch}", "-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0"]
     elif os_name == "ios":
-        sdk = "SIMULATORARM64" if "simulator" in target else "OS64"
+        sdk = {"ios-device-arm64": "OS64", "ios-simulator-arm64": "SIMULATORARM64",
+               "ios-simulator-x86_64": "SIMULATOR64"}[target]
         options += [f"-DCMAKE_TOOLCHAIN_FILE={source / 'third_party/vendor_tools/ios.toolchain.cmake'}",
                     f"-DPLATFORM={sdk}", "-DDEPLOYMENT_TARGET=15.0", "-DENABLE_BITCODE=OFF"]
     elif os_name == "web":
@@ -155,7 +157,7 @@ def android_package(target, stage, work):
     with zipfile.ZipFile(aar) as archive:
         for name in ("libpag.so", "libffavc.so"):
             copy_entry(archive, f"jni/{abi}/{name}", stage / "lib" / name)
-    shutil.copyfile(aar, stage / "libpag.aar")
+        copy_entry(archive, "classes.jar", stage / "lib/pag-android-runtime.jar")
     shutil.copyfile(notice, stage / "NOTICE.txt")
     return "lib/libpag.so", "", "SHARED", f"v{android['version']}", "opengl-es"
 
@@ -186,6 +188,8 @@ def native_package(target, stage, source, work, jobs):
         run(npm, "--yes", f"--package=esbuild@{LOCK['esbuild']}", "esbuild",
             tgfx / "web/src/binding.ts", "--bundle", "--format=iife", "--global-name=HuxerPAGHost",
             "--platform=browser", "--legal-comments=eof", f"--outfile={stage / 'lib/huxer-pag-web-host.js'}")
+        with (stage / "lib/huxer-pag-web-host.js").open("a", encoding="utf-8") as host:
+            host.write("\n" + (ROOT / "cmake/pag-web-init.js").read_text(encoding="utf-8"))
         shutil.copyfile(tgfx / "LICENSE.txt", stage / "TGFX-LICENSE.txt")
     else:
         backend = "egl"
@@ -235,7 +239,7 @@ def main():
         write_config(stage, target, binary, import_lib, kind, backend)
         (stage / "sdk.json").write_text(json.dumps({
             "version": LOCK["version"], "upstream": source_version, "target": target, "backend": backend,
-            "android_aar": target.startswith("android-"),
+            "android_runtime_jar": target.startswith("android-"),
         }, indent=2) + "\n", encoding="utf-8")
         archive = args.output / f"huxer-pag-{LOCK['version']}-{target}.zip"
         with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as output:

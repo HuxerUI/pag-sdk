@@ -24,6 +24,7 @@ jobs:
           - { target: macos-arm64, runner: macos-15 }
           - { target: ios-device-arm64, runner: macos-15 }
           - { target: ios-simulator-arm64, runner: macos-15 }
+          - { target: ios-simulator-x86_64, runner: macos-15 }
           - { target: android-x86_64, runner: ubuntu-24.04 }
           - { target: android-arm64-v8a, runner: ubuntu-24.04 }
           - { target: web-wasm32, runner: ubuntu-24.04 }
@@ -101,7 +102,7 @@ jobs:
               sdk=iphoneos
               [[ "$TARGET" != ios-simulator-* ]] || sdk=iphonesimulator
               args+=(-DCMAKE_SYSTEM_NAME=iOS "-DCMAKE_OSX_SYSROOT=$sdk"
-                     -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0)
+                     "-DCMAKE_OSX_ARCHITECTURES=${TARGET##*-}" -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0)
               ;;
             android-*)
               args+=("-DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
@@ -121,6 +122,10 @@ jobs:
             macos-*|ios-*)
               executable=smoke/pag_sdk_smoke
               [[ "$TARGET" != ios-* ]] || executable=smoke/pag_sdk_smoke.app/pag_sdk_smoke
+              if [[ "$TARGET" == ios-* ]]; then
+                xcrun lipo -verify_arch "${TARGET##*-}" package/lib/libpag.a
+                xcrun lipo -verify_arch "${TARGET##*-}" "$executable"
+              fi
               otool -L "$executable" | tee smoke/dependencies.txt
               if grep -E 'OpenGL(ES)?\.framework' smoke/dependencies.txt; then
                 exit 1
@@ -167,6 +172,7 @@ jobs:
           python3 - <<'PY'
           import json
           import os
+          import zipfile
           from pathlib import Path
           from build import LOCK, TARGETS, digest
 
@@ -176,7 +182,17 @@ jobs:
           for target in TARGETS:
               name = f"huxer-pag-{version}-{target}.zip"
               packages[target] = {"url": f"{base}/{name}", "sha256": digest(Path("dist") / name)}
-          Path("dist/PAGSDK.json").write_text(json.dumps({"version": version, "packages": packages}, indent=2) + "\n")
+          runtime = Path(f"dist/huxer-pag-android-runtime-{version}.jar")
+          with zipfile.ZipFile(f"dist/huxer-pag-{version}-android-arm64-v8a.zip") as arm, \
+               zipfile.ZipFile(f"dist/huxer-pag-{version}-android-x86_64.zip") as intel:
+              entry = "lib/pag-android-runtime.jar"
+              data = arm.read(entry)
+              if data != intel.read(entry):
+                  raise SystemExit("Android runtime JARs differ between ABIs")
+              runtime.write_bytes(data)
+          index = {"version": version, "packages": packages,
+                   "androidRuntime": {"url": f"{base}/{runtime.name}", "sha256": digest(runtime)}}
+          Path("dist/PAGSDK.json").write_text(json.dumps(index, indent=2) + "\n")
           PY
           version=$(python3 -c 'from build import LOCK; print(LOCK["version"])')
           gh release create "v$version" --target "$GITHUB_SHA" --title "PAG SDK $version" \

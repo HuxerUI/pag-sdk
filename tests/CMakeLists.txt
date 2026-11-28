@@ -20,10 +20,9 @@ if (WIN32)
         COMMAND_EXPAND_LISTS VERBATIM
     )
 elseif (EMSCRIPTEN)
-    configure_file("${HuxerPAG_WEB_HOST_JS}" huxer-pag-web-host.js COPYONLY)
     set_target_properties(pag_sdk_smoke PROPERTIES SUFFIX ".html")
     target_link_options(pag_sdk_smoke PRIVATE --shell-file "${CMAKE_CURRENT_SOURCE_DIR}/web.html"
-        -sWASM_ASYNC_COMPILATION=0)
+        -sWASM_ASYNC_COMPILATION=0 -sEXPORTED_RUNTIME_METHODS=stringToNewUTF8)
     if (PAG_TEST_FONT)
         target_compile_definitions(pag_sdk_smoke PRIVATE PAG_TEST_FONT)
         configure_file("${PAG_TEST_FONT}" pag-test.ttf COPYONLY)

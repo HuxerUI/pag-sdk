@@ -7,11 +7,11 @@ Prebuilt C++ libpag packages for HuxerUI. Each ZIP contains the native library, 
 | windows-x86_64 | D3D12 with the upstream WARP fallback | MSVC Release and Debug DLLs and import libraries |
 | linux-x86_64, linux-arm64 | EGL and OpenGL ES | Shared library |
 | macos-x86_64, macos-arm64 | Metal | Static library, macOS 12 or later |
-| ios-device-arm64, ios-simulator-arm64 | Metal | Static library, iOS 15 or later |
-| android-arm64-v8a, android-x86_64 | OpenGL ES | Official 4.5.102 libraries, matching headers and runtime AAR |
+| ios-device-arm64, ios-simulator-arm64, ios-simulator-x86_64 | Metal | Static library, iOS 15 or later |
+| android-arm64-v8a, android-x86_64 | OpenGL ES | Official 4.5.102 libraries, matching headers and Java runtime JAR |
 | web-wasm32 | WebGL 2 | C++ static library and browser host runtime, Emscripten 4.0.19, single-threaded |
 
-The native builds use the exact upstream revision in `sources.json`. Each Android package uses the same official AAR and headers, verified by checksum. The AAR carries Android's Java and JNI runtime for font configuration, caches and video support. Add this AAR to the app's Gradle dependencies and initialize libpag on the application side. The upstream AAR uses `androidx.exifinterface:exifinterface:1.3.3`.
+The native builds use the exact upstream revision in `sources.json`. Each Android package extracts the linked native libraries and Java runtime from the same checksum-verified upstream AAR. Link the SDK in CMake, add the Java runtime JAR to Gradle, and call `PAG.SDKVersion()` in the application to initialize libpag.
 
 The Apple SDKs expose the C++ API and link Metal on macOS and iOS. The SDK public API is C++. The Web archive links into the application's Emscripten module.
 
@@ -39,12 +39,12 @@ find_package(HuxerPAG CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE HuxerPAG::pag)
 ```
 
-The CMake target exposes platform link requirements. The Android package also exposes `HuxerPAG_ANDROID_AAR`. Desktop applications that use a shared build deploy the matching runtime library alongside the application.
+The CMake target exposes platform link requirements. The Android package also exposes `HuxerPAG_ANDROID_RUNTIME_JAR`. Releases supply the same JAR as a separate asset for Gradle and record its checksum in `PAGSDK.json`. Desktop applications that use a shared build deploy the matching runtime library alongside the application.
 
 The Windows CMake target selects the DLL with the matching MSVC C++ runtime. Use the Debug DLL with the Visual Studio development runtime and the Release DLL with Release, RelWithDebInfo or MinSizeRel applications.
 
 Linux applications can set fallback fonts with `pag::PAGFont::SetFallbackFontPaths()` and a disk cache directory with `pag::PAGDiskCache::SetCacheDir()`.
 
-For Web, load the script at `HuxerPAG_WEB_HOST_JS` in the browser and call `HuxerPAGHost.TGFXBind(module)` with the application's Emscripten module before invoking PAG. Create and activate a WebGL 2 context before creating PAG surfaces. The host script supplies browser fonts, path rasterization and image handling. Browser-backed PAG video also needs a video reader from the embedding application. The library uses Emscripten's default RTTI configuration for embind compatibility with the host application.
+On Web, linking `HuxerPAG::pag` adds the browser host code to the application's Emscripten module. Create and activate a WebGL 2 context before creating PAG surfaces. The host script supplies browser fonts, path rasterization and image handling. Browser-backed PAG video also needs a video reader from the embedding application. The library uses Emscripten's default RTTI configuration for embind compatibility with the host application.
 
 The release workflow links the installed package for each target. Desktop and Web tests render and read back a frame. Where a Metal device is available, the macOS test also imports a native texture as input and renders into a second Metal texture. iOS and Android packages are cross-linked in CI.

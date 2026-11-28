@@ -2,7 +2,6 @@
 <meta charset="utf-8">
 <canvas id="canvas" width="16" height="16"></canvas>
 <pre id="result"></pre>
-<script src="huxer-pag-web-host.js"></script>
 <script>
   const output = document.getElementById("result");
   const write = message => { output.textContent += message + "\n"; };
@@ -13,9 +12,9 @@
     onAbort: write,
     onRuntimeInitialized() {
       if (Module.pagSdkConsumerEcho("ready") !== "ready") throw new Error("Application embind registration failed");
+      if (typeof Module.stringToNewUTF8 !== "function") throw new Error("Application runtime export was lost");
     }
   };
-  HuxerPAGHost.TGFXBind(Module);
   window.addEventListener("error", event => write(event.message));
   window.addEventListener("unhandledrejection", event => write(event.reason));
 </script>
