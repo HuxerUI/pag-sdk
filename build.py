@@ -90,7 +90,7 @@ def msvc_environment():
     return dict(line.split("=", 1) for line in output.splitlines() if "=" in line and not line.startswith("="))
 
 
-def native_build(target, source, work, jobs):
+def native_build(target, source, work, jobs, config="Release"):
     host = platform.system()
     machine = {"amd64": "x86_64", "aarch64": "arm64"}.get(platform.machine().lower(), platform.machine().lower())
     os_name, arch = target.split("-", 1)
@@ -103,7 +103,8 @@ def native_build(target, source, work, jobs):
     options = ["-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"]
     environment = os.environ.copy()
     if os_name == "windows":
-        options = ["-G", "Visual Studio 18 2026", "-A", "x64"]
+        options = ["-G", "Visual Studio 18 2026", "-A", "x64",
+                   f"-DCMAKE_CONFIGURATION_TYPES={config}", f"-DCMAKE_BUILD_TYPE={config}"]
         environment = msvc_environment()
     elif os_name == "macos":
         options += [f"-DCMAKE_OSX_ARCHITECTURES={arch}", "-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0"]
@@ -116,13 +117,13 @@ def native_build(target, source, work, jobs):
         if LOCK["emscripten"] not in compiler:
             raise ValueError(f"Activate Emscripten {LOCK['emscripten']}")
         configure.insert(0, "emcmake")
-    build = work / target
+    build = work / (target if config == "Release" else f"{target}-{config.lower()}")
     environment.setdefault("CMAKE_POLICY_VERSION_MINIMUM", "3.5")
     run(*configure, "-S", ROOT / "cmake", "-B", build, f"-DPAG_SOURCE={source.as_posix()}", *options,
         env=environment)
-    run("cmake", "--build", build, "--config", "Release", "--target", "pag", "--parallel", str(jobs),
+    run("cmake", "--build", build, "--config", config, "--target", "pag", "--parallel", str(jobs),
         env=environment)
-    binary, linker, kind = (build / "sdk-Release.txt").read_text(encoding="utf-8").splitlines()
+    binary, linker, kind = (build / f"sdk-{config}.txt").read_text(encoding="utf-8").splitlines()
     return Path(binary), Path(linker), kind
 
 
@@ -156,9 +157,14 @@ def native_package(target, stage, source, work, jobs):
     shutil.copyfile(source / "LICENSE.txt", stage / "NOTICE.txt")
     shutil.copyfile(binary, stage / "lib" / binary.name)
     import_lib = ""
-    if linker != binary and target.startswith("windows-"):
+    if target.startswith("windows-"):
         shutil.copyfile(linker, stage / "lib" / linker.name)
         import_lib = f"lib/{linker.name}"
+        debug_binary, debug_linker, _ = native_build(target, source, work, jobs, config="Debug")
+        debug_dir = stage / "lib/debug"
+        debug_dir.mkdir()
+        shutil.copyfile(debug_binary, debug_dir / binary.name)
+        shutil.copyfile(debug_linker, debug_dir / linker.name)
     if target.startswith(("macos-", "ios-")):
         backend = "metal"
     elif target.startswith("windows-"):

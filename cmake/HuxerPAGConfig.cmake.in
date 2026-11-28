@@ -14,7 +14,23 @@ set_target_properties(HuxerPAG::pag PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${_pag_root}/include"
 )
 if (HuxerPAG_TARGET MATCHES "^windows-")
-    set_property(TARGET HuxerPAG::pag PROPERTY IMPORTED_IMPLIB "${_pag_root}/@IMPORT_LIB@")
+    if (NOT MSVC)
+        message(FATAL_ERROR "HuxerPAG for Windows requires the MSVC C++ ABI")
+    endif ()
+    get_filename_component(_pag_dll "@BINARY@" NAME)
+    get_filename_component(_pag_import_lib "@IMPORT_LIB@" NAME)
+    set_target_properties(HuxerPAG::pag PROPERTIES
+        IMPORTED_CONFIGURATIONS "RELEASE;DEBUG"
+        IMPORTED_IMPLIB "${_pag_root}/@IMPORT_LIB@"
+        IMPORTED_LOCATION_RELEASE "${_pag_root}/@BINARY@"
+        IMPORTED_IMPLIB_RELEASE "${_pag_root}/@IMPORT_LIB@"
+        IMPORTED_LOCATION_DEBUG "${_pag_root}/lib/debug/${_pag_dll}"
+        IMPORTED_IMPLIB_DEBUG "${_pag_root}/lib/debug/${_pag_import_lib}"
+        MAP_IMPORTED_CONFIG_RELWITHDEBINFO RELEASE
+        MAP_IMPORTED_CONFIG_MINSIZEREL RELEASE
+    )
+    unset(_pag_dll)
+    unset(_pag_import_lib)
 elseif (HuxerPAG_TARGET MATCHES "^android-")
     add_library(HuxerPAG::ffavc SHARED IMPORTED GLOBAL)
     set_property(TARGET HuxerPAG::ffavc PROPERTY IMPORTED_LOCATION "${_pag_root}/lib/libffavc.so")

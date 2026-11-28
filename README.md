@@ -4,7 +4,7 @@ Prebuilt C++ libpag packages for HuxerUI. Each ZIP contains the native library, 
 
 | Target | Backend | Package |
 | --- | --- | --- |
-| windows-x86_64 | D3D12 with the upstream WARP fallback | MSVC DLL and import library |
+| windows-x86_64 | D3D12 with the upstream WARP fallback | MSVC Release and Debug DLLs and import libraries |
 | linux-x86_64, linux-arm64 | EGL and OpenGL ES | Shared library |
 | macos-x86_64, macos-arm64 | Metal | Static library, macOS 12 or later |
 | ios-device-arm64, ios-simulator-arm64 | Metal | Static library, iOS 15 or later |
@@ -40,6 +40,8 @@ target_link_libraries(my_app PRIVATE HuxerPAG::pag)
 ```
 
 The CMake target exposes platform link requirements. The Android package also exposes `HuxerPAG_ANDROID_AAR`. Desktop applications that use a shared build deploy the matching runtime library alongside the application.
+
+The Windows CMake target selects the DLL with the matching MSVC C++ runtime. Use the Debug DLL with the Visual Studio development runtime and the Release DLL with Release, RelWithDebInfo or MinSizeRel applications.
 
 Linux applications can set fallback fonts with `pag::PAGFont::SetFallbackFontPaths()` and a disk cache directory with `pag::PAGDiskCache::SetCacheDir()`. Web applications create and activate a WebGL 2 context before creating PAG surfaces. The C++ Web package covers rendering in that context. Browser-backed video and other features that use upstream JavaScript host callbacks require the corresponding host integration.
 

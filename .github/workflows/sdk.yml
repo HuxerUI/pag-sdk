@@ -76,8 +76,10 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           Expand-Archive (Get-ChildItem dist/*.zip).FullName "$PWD/package"
           cmake -S tests -B smoke -G "Visual Studio 18 2026" -A x64 "-DHuxerPAG_DIR=$PWD/package/lib/cmake/HuxerPAG"
-          cmake --build smoke --config Release
-          ctest --test-dir smoke -C Release --output-on-failure
+          foreach ($config in @('Release', 'Debug')) {
+            cmake --build smoke --config $config
+            ctest --test-dir smoke -C $config --output-on-failure
+          }
       - name: Test native and Web SDKs
         if: runner.os != 'Windows'
         shell: bash
