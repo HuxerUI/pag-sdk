@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.1.1",
   "libpag_revision": "ef3fa3db8a532967ba3c21aa0a22005be51ccfe3",
   "depsync": "1.4.6",
   "emscripten": "4.0.19",

@@ -22,6 +22,14 @@ endif ()
 
 # On Emscripten, upstream provides the C++ static library when included as a subdirectory.
 add_subdirectory("${PAG_SOURCE}" upstream)
+if (EMSCRIPTEN)
+    # Use the same embind type registry as applications built with Emscripten's default RTTI.
+    foreach (target IN ITEMS pag tgfx)
+        get_target_property(options "${target}" COMPILE_OPTIONS)
+        list(REMOVE_ITEM options -fno-rtti -DEMSCRIPTEN_HAS_UNBOUND_TYPE_NAMES=0)
+        set_property(TARGET "${target}" PROPERTY COMPILE_OPTIONS "${options}")
+    endforeach ()
+endif ()
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # Upstream's EGL build leaves Platform::Current undefined without the Qt or SwiftShader adapter.
     target_sources(pag PRIVATE "${CMAKE_CURRENT_LIST_DIR}/linux-platform.cpp")
